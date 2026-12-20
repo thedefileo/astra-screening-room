@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo screening room</title>
+<meta name="claude:search" content="A warm off-white, ink-and-halftone page by defileo that plays a reel of real demo clips from open-source GitHub repos for making video, 3D scenes and sound with code and AI agents. Visitors scrub a timeline of clips, read details for 49 repos grouped by production stage, add repos to a stack and copy one prompt for their coding agent. A small card invites them to follow defileo on X. Also called a repo directory, showcase or motion toolkit.">
+<style>
+/* Plan: defileo's own look. Warm white paper, black ink line, manga screentone for texture, one red mark
+   for whatever is playing or picked. Footage supplies the color. Chunky display face against a calm text face. */
+@font-face{font-family:"Dela Gothic One";src:url(media/dela.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Onest";src:url(media/onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--paper:#FBFAF5;--card:#FFFFFF;--sand:#F2EDE1;--ink:#111111;--soft:#6A655B;--rule:#DCD5C5;--hot:#E4412B;
+  --display:"Dela Gothic One","Arial Black",system-ui,sans-serif;--body:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --dots:radial-gradient(circle,var(--ink) 1.15px,transparent 1.5px)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{margin:0;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");color:var(--ink);font:400 17px/1.55 var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px;border-radius:6px}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3{font-family:var(--display);font-weight:400;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+code{font:14px/1.4 ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<style>
+.drift{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.drift i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55}
+.drift i:nth-child(1){width:46vw;height:46vw;left:-12vw;top:-10vw;background:#EFE3C8;animation:float1 38s ease-in-out infinite alternate}
+.drift i:nth-child(2){width:40vw;height:40vw;right:-10vw;top:35vh;background:#E9E4DA;animation:float2 46s ease-in-out infinite alternate}
+.drift i:nth-child(3){width:30vw;height:30vw;left:30vw;bottom:-14vw;background:#F3D9CF;opacity:.35;animation:float1 52s ease-in-out infinite alternate-reverse}
+.drift canvas{position:absolute;inset:0;width:100%;height:100%;filter:blur(1.4px)}
+@keyframes float1{to{transform:translate(8vw,6vh) scale(1.1)}}
+@keyframes float2{to{transform:translate(-7vw,-8vh) scale(.92)}}
+</style>
+<div class="drift" aria-hidden="true"><i></i><i></i><i></i><canvas id="drift"></canvas></div>
+
+<style>
+/* Buttons: ink pills that sit on a hard shadow and press down when clicked */
+.btn{--i:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--ink);color:var(--paper);border:2px solid var(--ink);border-radius:999px;padding:10px 18px;font-weight:600;font-size:15px;line-height:1.2;text-decoration:none;white-space:nowrap;box-shadow:0 4px 0 var(--ink);transition:transform .12s,box-shadow .12s,background .15s,color .15s}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--ink)}
+.btn:active{transform:translateY(4px);box-shadow:0 0 0 var(--ink)}
+.btn.on{background:var(--hot);color:#fff}
+.btn.sm{padding:7px 14px;font-size:14px;box-shadow:0 3px 0 var(--ink)}
+.btn.sm:hover{box-shadow:0 5px 0 var(--ink)}
+.btn.sm:active{transform:translateY(3px);box-shadow:0 0 0 var(--ink)}
+.ic::before{content:"";flex:none;width:1.05em;height:1.05em;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.i-play{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4v16l13-8z'/%3E%3C/svg%3E")}
+.i-pause{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 5h4v14H7zm6 0h4v14h-4z'/%3E%3C/svg%3E")}
+.i-prev{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 5h2v14H6zm3 7 10-7v14z'/%3E%3C/svg%3E")}
+.i-next{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16 5h2v14h-2zM5 5l10 7-10 7z'/%3E%3C/svg%3E")}
+.i-plus{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z'/%3E%3C/svg%3E")}
+.i-plus.on{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4z'/%3E%3C/svg%3E")}
+.i-copy{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 3h11v13h-2V5H8zM5 7h10v14H5zm2 2v10h6V9z'/%3E%3C/svg%3E")}
+.i-out{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14 4h6v6h-2V7.4l-7.3 7.3-1.4-1.4L16.6 6H14zM5 6h6v2H7v9h9v-4h2v6H5z'/%3E%3C/svg%3E")}
+.i-x{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z'/%3E%3C/svg%3E")}
+
+.ava{position:relative;display:inline-block;flex:none;width:var(--sz,56px);height:var(--sz,56px)}
+.ava::before{content:"";position:absolute;inset:-34%;border-radius:50%;background:radial-gradient(circle,var(--ink) .9px,transparent 1.2px) 0 0/6px 6px;-webkit-mask:radial-gradient(circle closest-side,transparent 72%,#000 76%,transparent 100%);mask:radial-gradient(circle closest-side,transparent 72%,#000 76%,transparent 100%);opacity:.45;pointer-events:none}
+.ava img{position:relative;display:block;width:100%;height:100%;border-radius:50%;border:2px solid var(--ink);object-fit:cover;background:#fff}
+.top{display:flex;gap:22px;align-items:center;padding-top:18px;padding-bottom:10px}
+.sig{display:flex;align-items:center;gap:12px;font:400 24px/1 var(--display);text-decoration:none;margin-right:auto}
+.sig .ava::before{display:none}
+.top nav{display:flex;gap:6px;align-items:center;font-size:15px;font-weight:500}
+.top nav a.link{padding:8px 12px;border-radius:999px;text-decoration:none}
+.top nav a.link:hover{background:var(--sand)}
+@media (max-width:640px){.top nav a.link{display:none}.sig{font-size:20px}}
+</style>
+<header class="wrap top" id="top">
+  <a class="sig" href="#top"><span class="ava" style="--sz:44px"><img src="media/defileo-s.jpg" alt="" width="44" height="44"></span>defileo</a>
+  <nav>
+    <a class="link" href="#stack">The stack</a>
+    <a class="link" href="#use">How to use it</a>
+    <a class="btn sm ic i-out" href="https://x.com/defileo" target="_blank" rel="noopener">Follow on X</a>
+  </nav>
+</header>
+
+<style>
+.lead::before{content:"";position:absolute;z-index:-1;right:-8%;top:-8%;width:70%;height:120%;background:var(--dots) 0 0/9px 9px;-webkit-mask:radial-gradient(ellipse at 65% 45%,#000 10%,transparent 62%);mask:radial-gradient(ellipse at 65% 45%,#000 10%,transparent 62%);opacity:.5;pointer-events:none}
+.lead{isolation:isolate}
+.lead{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:30px;align-items:start;padding-top:34px;padding-bottom:44px}
+.lead>div{padding-top:26px}
+.lead h1{font-size:clamp(38px,6.3vw,92px);line-height:1.02;letter-spacing:-.015em}
+.lead p{max-width:33em;color:var(--soft);margin:20px 0 28px;font-size:19px}
+.lead .go{display:flex;flex-wrap:wrap;gap:12px}
+.goal{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:20px;box-shadow:0 8px 0 var(--ink);align-self:start}
+.goal h2{font-size:24px;line-height:1.1}
+.goal .hint{color:var(--soft);font-size:15px;margin:6px 0 14px}
+#goal-list{display:grid;gap:8px}
+.g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;background:var(--paper);border:1.5px solid var(--ink);border-radius:14px;padding:10px 12px 10px 14px;transition:background .15s,transform .12s}
+.g:hover{background:var(--sand);transform:translateX(4px)}
+.g b{display:block;font-weight:700}
+.g small{display:block;color:var(--soft);font-size:14px}
+#goal-steps{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:10px}
+#goal-steps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding-bottom:10px;border-bottom:1.5px dashed var(--rule)}
+#goal-steps .pill{order:2}
+#goal-steps a{font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+#goal-steps a:hover{text-decoration:underline;text-underline-offset:3px}
+#goal-steps small{grid-column:1/-1;order:3;color:var(--soft);font-size:14px}
+.goal .row{display:flex;flex-wrap:wrap;gap:10px;padding-bottom:4px}
+.goal .back{background:none;border:0;padding:0;margin-top:14px;font-size:14px;font-weight:600;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+@media (max-width:860px){.lead{grid-template-columns:minmax(0,1fr);padding-top:18px}}
+</style>
+<section class="wrap lead">
+  <div>
+    <h1>Watch the repo before you clone it</h1>
+    <p>A reel of real output from open-source tools for making video, 3D and sound with code. Stop on a clip you like and take the repo behind it. Every clip belongs to its authors and links back to them.</p>
+    <div class="go">
+      <a class="btn ic i-play" href="#player">Play the reel</a>
+      <a class="btn ghost" href="#stack"><span>Browse <span id="count">49</span> repos</span></a>
+    </div>
+  </div>
+  <aside class="goal" id="goal">
+    <h2 id="goal-h">What are you making?</h2>
+    <p class="hint" id="goal-hint">Pick one and get a starting stack with the prompt to run it.</p>
+    <div id="goal-list"></div>
+    <div id="goal-plan" hidden>
+      <ol id="goal-steps"></ol>
+      <div class="row">
+        <button type="button" class="btn sm ic i-copy" id="goal-copy">Copy the prompt</button>
+        <button type="button" class="btn sm ghost ic i-copy" id="goal-cmds">Copy install commands</button>
+      </div>
+      <button type="button" class="back" id="goal-back">Pick something else</button>
+    </div>
+  </aside>
+</section>
+
+<style>
+.screen{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:18px;padding-bottom:56px}
+.player{position:relative;background:#000;border:2px solid var(--ink);border-radius:18px;overflow:hidden;aspect-ratio:16/9;align-self:start;box-shadow:0 8px 0 var(--ink);scroll-margin-top:20px}
+.player video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background-size:cover;background-position:center}
+.player .big{position:absolute;inset:0;margin:auto;width:92px;height:92px;border-radius:50%;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font-size:34px;display:none;align-items:center;justify-content:center;box-shadow:0 5px 0 var(--ink)}
+.player.paused .big{display:flex}
+.now{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 0 var(--ink)}
+.now .state{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.now .state::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--hot);animation:blink 1.4s ease-in-out infinite}
+.paused-state .state::before{animation:none;background:var(--soft)}
+@keyframes blink{50%{opacity:.25}}
+.now h2{font-size:27px;line-height:1.08;overflow-wrap:anywhere}
+.now h2 span{display:block;font:500 15px/1.2 var(--body);color:var(--soft);margin-bottom:6px}
+.now .cap{font-size:16px;font-weight:500}
+.now .what{font-size:15px;color:var(--soft)}
+.facts{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;gap:5px;align-items:center;border:1.5px solid var(--ink);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;background:var(--card)}
+.pill.fill{background:var(--ink);color:var(--paper)}
+.cmd{display:flex;gap:8px;align-items:center;background:var(--sand);border:1.5px solid var(--ink);border-radius:12px;padding:8px 8px 8px 14px}
+.cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.cmd button{display:inline-flex;gap:6px;align-items:center;background:var(--card);border:1.5px solid var(--ink);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;transition:background .15s,color .15s}
+.cmd button:hover{background:var(--ink);color:var(--paper)}
+.now .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:8px;padding-bottom:4px}
+.tl{grid-column:1/-1;background:var(--sand);border:2px solid var(--ink);border-radius:18px;padding:14px 16px 12px;margin-top:10px}
+.ctl{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+.ctl output{margin-left:auto;font-variant-numeric:tabular-nums;font-size:15px;font-weight:600}
+.track{position:relative;display:flex;gap:4px;height:76px;touch-action:none;cursor:ew-resize;user-select:none}
+.seg{position:relative;min-width:0;border-radius:8px;overflow:hidden;background-size:cover;background-position:center;border:1.5px solid var(--ink);filter:grayscale(1) contrast(1.05);opacity:.75;transition:filter .25s,opacity .25s,transform .2s}
+.seg:hover{opacity:1;transform:translateY(-2px)}
+.seg.on{filter:none;opacity:1;border-color:var(--hot);box-shadow:0 0 0 1.5px var(--hot)}
+.seg span{position:absolute;left:0;right:0;bottom:0;padding:16px 7px 5px;font-size:12px;font-weight:600;line-height:1.1;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:linear-gradient(transparent,rgba(0,0,0,.82))}
+.head{position:absolute;top:-8px;bottom:-6px;width:3px;margin-left:-1.5px;background:var(--hot);border-radius:2px;pointer-events:none}
+.head::before{content:"";position:absolute;top:-5px;left:-5.5px;width:14px;height:14px;border-radius:50%;background:var(--hot);border:2px solid var(--paper)}
+.tl small{display:block;color:var(--soft);font-size:13px;margin-top:10px}
+@media (max-width:900px){.screen{grid-template-columns:minmax(0,1fr)}.now,.tl{min-width:0}.track{height:54px}.seg span{display:none}.ctl .btn{padding:7px 12px}}
+</style>
+<section class="wrap screen">
+  <div class="player" id="player">
+    <video id="v" muted playsinline preload="auto" aria-label="Reel of demo clips"></video>
+    <button type="button" class="big ic i-play" id="big" aria-label="Play"></button>
+  </div>
+  <aside class="now" id="now" aria-live="polite">
+    <p class="state" id="now-state">Now playing</p>
+    <h2 id="now-n"></h2>
+    <p class="cap" id="now-cap"></p>
+    <p class="what" id="now-d"></p>
+    <div class="facts" id="now-facts"></div>
+    <div class="cmd"><code id="now-cmd"></code><button type="button" id="now-copy">Copy</button></div>
+    <div class="acts">
+      <a class="btn sm ic i-out" id="now-gh" target="_blank" rel="noopener">Open on GitHub</a>
+      <button type="button" class="btn sm ghost ic i-plus" id="now-add">Add to my stack</button>
+    </div>
+  </aside>
+  <div class="tl">
+    <div class="ctl">
+      <button type="button" class="btn sm ghost ic i-prev" id="prev">Previous</button>
+      <button type="button" class="btn sm ic i-pause" id="pp">Pause</button>
+      <button type="button" class="btn sm ghost ic i-next" id="next">Next</button>
+      <output id="tc">0:00 / 0:00</output>
+    </div>
+    <div class="track" id="track" role="slider" tabindex="0" aria-label="Reel timeline" aria-valuemin="0" aria-valuenow="0"><i class="head" id="head"></i></div>
+    <small>Drag the timeline to scrub. Each clip is a short excerpt from the repo's own README or release, credited to its authors.</small>
+  </div>
+</section>
+
+<style>
+.band{background:var(--ink);color:var(--paper);overflow:hidden;border-block:2px solid var(--ink);transform:rotate(-1deg) scale(1.02);margin:10px 0 34px}
+.band div{display:flex;gap:34px;width:max-content;padding:13px 0;font:400 20px/1 var(--display);white-space:nowrap;animation:slide 70s linear infinite}
+.band i{font-style:normal;color:var(--hot)}
+@keyframes slide{to{transform:translateX(-50%)}}
+</style>
+<div class="band" aria-hidden="true"><div id="band"></div></div>
+
+<style>
+.stack{padding-bottom:30px}
+.intro{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:end;justify-content:space-between;padding-top:30px}
+.intro h2{font-size:clamp(30px,4.4vw,60px);line-height:1.04;max-width:13em}
+.intro p{max-width:30em;color:var(--soft)}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 0}
+.jump a{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:1.5px solid var(--ink);border-radius:999px;padding:6px 14px 6px 6px;font-size:15px;font-weight:500;text-decoration:none;transition:background .15s,color .15s}
+.jump a b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--paper);font-size:13px}
+.jump a:hover{background:var(--ink);color:var(--paper)}
+.jump a:hover b{background:var(--hot)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.tools input{flex:1;min-width:200px;max-width:340px;background:var(--card);border:1.5px solid var(--ink);border-radius:999px;padding:8px 16px}
+.chip{background:var(--card);border:1.5px solid var(--ink);border-radius:999px;padding:7px 14px;font-size:15px;font-weight:500;transition:background .15s,color .15s}
+.chip:hover{background:var(--sand)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.empty{padding:40px 0;color:var(--soft);font-size:18px}
+.gate{display:none;background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:20px;margin-top:26px;box-shadow:0 6px 0 var(--ink)}
+.gate.on{display:block}
+.gate form{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.gate input{flex:1;min-width:220px;background:var(--paper);border:1.5px solid var(--ink);border-radius:999px;padding:10px 16px}
+.gate .msg{font-size:14px;color:var(--soft);margin-top:10px}
+.locked{filter:blur(7px);pointer-events:none;user-select:none;max-height:520px;overflow:hidden}
+.stage{padding-top:64px;scroll-margin-top:10px}
+.stage header{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 18px;align-items:center;margin-bottom:24px;padding-bottom:18px;position:relative}
+.stage header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:9px;background:var(--dots) 0 0/9px 9px;-webkit-mask:linear-gradient(90deg,#000,transparent 70%);mask:linear-gradient(90deg,#000,transparent 70%);opacity:.6}
+.stage .num{grid-row:1/3;display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:var(--ink);color:var(--paper);font:400 30px/1 var(--display)}
+.stage h3{font-size:clamp(26px,3.2vw,40px);line-height:1.05}
+.stage header p{color:var(--soft)}
+.feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:22px 18px;margin-bottom:22px}
+.item{min-width:0}
+.feat .item{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:12px 12px 16px;transition:transform .18s,box-shadow .18s}
+.feat .item:hover{transform:translateY(-4px);box-shadow:0 8px 0 var(--ink)}
+.item .shot{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000 center/cover;margin-bottom:14px;border:1.5px solid var(--ink)}
+.item .shot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.feat .item>*:not(.shot){margin-left:6px;margin-right:6px}
+.item h4{font-size:18px;font-weight:700;overflow-wrap:anywhere;letter-spacing:-.01em}
+.item h4 a{text-decoration:none}
+.item h4 a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.item .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.item .d{color:var(--soft);font-size:15.5px;margin-top:10px;max-width:36em}
+.item .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;padding-bottom:4px}
+.item details{margin-top:14px;font-size:15px}
+.item summary{cursor:pointer;width:max-content;font-weight:600;list-style:none;display:flex;gap:8px;align-items:center}
+.item summary::-webkit-details-marker{display:none}
+.item summary::before{content:"+";display:grid;place-items:center;width:22px;height:22px;border:1.5px solid var(--ink);border-radius:50%;font-weight:700;line-height:1;transition:transform .2s,background .2s,color .2s}
+.item details[open] summary::before{transform:rotate(45deg);background:var(--ink);color:var(--paper)}
+.item details>div{display:grid;gap:10px;padding-top:14px}
+.item details p{color:var(--soft)}
+.item details p b{color:var(--ink);font-weight:700}
+.more{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.more video{flex:0 0 210px;aspect-ratio:16/9;border-radius:10px;border:1.5px solid var(--ink);scroll-snap-align:start;background:#000}
+.plain{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:4px 20px}
+.plain .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 20px;padding:18px 0}
+.plain .item+.item{border-top:1.5px dashed var(--rule)}
+.plain .item .acts{grid-column:2;grid-row:1/4;margin:0;align-self:start}
+.plain .item details{grid-column:1/-1}
+@media (max-width:600px){.plain .item{grid-template-columns:1fr}.plain .item .acts{grid-column:1;grid-row:auto;margin-top:12px}.stage .num{width:52px;height:52px;font-size:24px}}
+.tray{position:sticky;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--ink);color:var(--paper);border-radius:999px;padding:10px 12px 10px 24px;margin-top:44px;box-shadow:0 10px 30px -10px rgba(17,17,17,.5)}
+.tray strong{margin-right:auto;font-variant-numeric:tabular-nums;display:flex;gap:10px;align-items:center}
+.tray strong b{display:grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border-radius:999px;background:var(--hot);color:#fff;transition:transform .2s}
+.tray strong b.pop{transform:scale(1.3)}
+.tray select,.tray button{border-radius:999px;padding:9px 16px;font-size:15px;font-weight:600;border:1.5px solid #5B5850;background:none;color:var(--paper);transition:background .15s,color .15s,border-color .15s}
+.tray select option{color:#111}
+.tray button:hover,.tray select:hover{border-color:var(--paper)}
+.tray #copy{background:var(--paper);color:var(--ink);border-color:var(--paper);display:inline-flex;gap:8px;align-items:center}
+.tray #copy:hover{background:var(--hot);border-color:var(--hot);color:#fff}
+@media (max-width:640px){.tray{border-radius:22px;padding:12px}}
+#prompt-out{display:none;width:100%;min-height:170px;margin-top:14px;background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:14px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--ink)}
+</style>
+<section class="wrap stack" id="stack">
+  <div class="intro">
+    <h2>The stack, in the order a film gets made</h2>
+    <p>Star counts were read from GitHub on 19 December 2026 and licenses from each repo's license file. Add what you need, then copy one prompt for your agent.</p>
+  </div>
+  <nav class="jump" id="jump" aria-label="Stages"></nav>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Search by name, job or license" aria-label="Search repos">
+    <button type="button" class="chip" data-f="all" aria-pressed="true">All</button>
+    <button type="button" class="chip" data-f="clip" aria-pressed="false">With a clip</button>
+    <button type="button" class="chip" data-f="open" aria-pressed="false">Permissive license</button>
+  </div>
+  <div class="gate" id="gate">
+    <p><strong>Paste the post link to open the full stack.</strong> <a id="gate-open" href="#">Open the post on X</a>, copy its link and paste it here.</p>
+    <form id="gate-form"><input type="url" id="gate-link" placeholder="x.com/defileo/status/…" aria-label="Post link"><button class="btn" type="submit">Open the stack</button></form>
+    <p class="msg" id="gate-msg" role="status"></p>
+  </div>
+  <div id="stages"></div>
+  <div class="tray">
+    <strong><b id="picked-n">0</b><span>in your stack</span></strong>
+    <select id="recipe" aria-label="Start from a recipe">
+      <option value="">Start from a recipe</option>
+    </select>
+    <button type="button" id="none">Clear</button>
+    <button type="button" id="cmds">Copy install commands</button>
+    <button type="button" id="copy" class="ic i-copy">Copy prompt for my agent</button>
+  </div>
+  <textarea id="prompt-out" readonly aria-label="Prompt for your agent"></textarea>
+</section>
+
+<style>
+.use{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding-top:84px}
+.use h2{grid-column:1/-1;font-size:clamp(30px,4.4vw,60px);line-height:1.04;margin-bottom:8px}
+.use ol{display:contents;list-style:none}
+.use li{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:20px 22px 24px;counter-increment:u;box-shadow:0 6px 0 var(--ink)}
+.use li::before{content:counter(u);display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--ink);color:var(--paper);font:400 24px/1 var(--display)}
+.use h3{font:700 20px/1.2 var(--body);margin:16px 0 6px}
+.use li p{color:var(--soft);font-size:15.5px}
+.care{margin-top:56px;margin-bottom:64px}
+.care .box{background:var(--sand);border:2px solid var(--ink);border-radius:18px;padding:26px 28px}
+.care h2{font-size:26px;margin-bottom:12px}
+.care ul{margin:0;padding-left:20px;color:var(--soft);max-width:54em}
+.care li{margin:8px 0}
+.care b{color:var(--ink);font-weight:700}
+.cta{position:relative;background:var(--ink);color:var(--paper);overflow:hidden}
+.cta::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,var(--paper) 1.15px,transparent 1.5px) 0 0/10px 10px;-webkit-mask:radial-gradient(circle at 88% 40%,#000,transparent 55%);mask:radial-gradient(circle at 88% 40%,#000,transparent 55%);opacity:.35}
+.cta .wrap{position:relative;display:flex;flex-wrap:wrap;gap:22px 34px;align-items:center;padding-top:46px;padding-bottom:50px}
+.ava-l::before{inset:-30%;background-image:radial-gradient(circle,var(--paper) 1px,transparent 1.3px);background-size:7px 7px;opacity:.4}
+.ava-l img{border:3px solid var(--paper)}
+.cta .wrap{gap:22px 44px}
+.cta h2{font-size:clamp(26px,3.6vw,46px);line-height:1.06;max-width:14em}
+.cta p{color:#BEB8AA;margin-top:8px;max-width:34em}
+.cta .txt{flex:1;min-width:260px}
+.cta .btn{background:var(--paper);color:var(--ink);border-color:var(--paper);box-shadow:0 4px 0 var(--hot)}
+.cta .btn:hover{box-shadow:0 6px 0 var(--hot)}
+.cta .btn:active{box-shadow:0 0 0 var(--hot)}
+.cta .btn.ghost-l{background:none;color:var(--paper);border-color:var(--paper);box-shadow:0 4px 0 #3A3832}
+.cta .btn.ghost-l:hover{box-shadow:0 6px 0 #3A3832}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;padding-top:22px;padding-bottom:110px;font-size:15px;color:var(--soft)}
+@media (max-width:760px){.use{grid-template-columns:1fr}}
+</style>
+<section class="wrap use" id="use">
+  <h2>From this page to a first render</h2>
+  <ol>
+    <li><h3>Build a stack</h3><p>Add repos while you watch, or start from a recipe and trim it. Three to six tools is plenty for one film.</p></li>
+    <li><h3>Copy the prompt</h3><p>It lists every repo with its link and tells the agent to read each README and ask before it installs. It works in Codex, Claude Code, Cursor or any agent with a terminal.</p></li>
+    <li><h3>Ask for five seconds first</h3><p>The prompt ends with a short test render checked by ffprobe, so a broken pipeline shows up before a long run.</p></li>
+  </ol>
+</section>
+
+<section class="wrap care">
+  <div class="box">
+    <h2>Before you install</h2>
+    <ul>
+      <li><b>Licenses differ.</b> OpenMontage is AGPL-3.0 and blender-mcp is GPL-3.0. Remotion has its own license with a paid tier for companies. LYGIA is free for non-commercial work. Hunyuan3D ships under Tencent's own terms.</li>
+      <li><b>A skill is instructions plus scripts your agent will run.</b> Clone it and read SKILL.md and the scripts folder before you add it.</li>
+      <li><b>Some tools call paid providers.</b> Give them a separate API key with a spending limit.</li>
+      <li><b>Stars are not a safety check.</b> A few repos here are days old. The count is shown so you can judge for yourself.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <span class="ava ava-l" style="--sz:112px"><img src="media/defileo-s.jpg" alt="" width="112" height="112"></span>
+    <div class="txt">
+      <h2>Know a repo that belongs here?</h2>
+      <p>Send it over on X. New finds get posted there first and added to this page after they are checked.</p>
+    </div>
+    <a class="btn ic i-out" href="https://x.com/defileo" target="_blank" rel="noopener">Send it to @defileo</a>
+    <a class="btn ghost-l ic i-out" href="https://x.com/defileo" target="_blank" rel="noopener">Follow on X</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Curated by <a href="https://x.com/defileo">defileo</a></span>
+    <span>Every clip and repo belongs to its authors. Nothing here is affiliated with them.</span>
+    <a href="#top">Back to top</a>
+  </div>
+</footer>
+
+<style>
+.nudge{position:fixed;z-index:20;right:16px;top:16px;width:min(340px,calc(100vw - 32px));background:var(--card);border:2px solid var(--ink);border-radius:20px;padding:16px 16px 18px;box-shadow:0 8px 0 var(--ink);display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;transform:translateX(calc(100% + 40px)) rotate(4deg);opacity:0;visibility:hidden;transition:transform .5s cubic-bezier(.2,1.3,.4,1),opacity .3s,visibility 0s .5s}
+.nudge.in{transform:none;opacity:1;visibility:visible;transition:transform .5s cubic-bezier(.2,1.3,.4,1),opacity .3s}
+.nudge{overflow:visible}
+.nudge h2{font:700 17px/1.25 var(--body);padding-right:26px}
+.nudge p{font-size:14.5px;color:var(--soft)}
+.nudge .row{grid-column:1/-1;display:flex;gap:10px;align-items:center;margin-top:12px;padding-bottom:4px}
+.nudge .later{background:none;border:0;padding:6px 8px;font-size:14px;font-weight:600;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+.nudge .close{position:absolute;top:10px;right:10px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;border:1.5px solid var(--ink);background:var(--card);font-size:15px;transition:background .15s,color .15s}
+.nudge .close:hover{background:var(--ink);color:var(--paper)}
+</style>
+<aside class="nudge" id="nudge" role="dialog" aria-labelledby="nudge-h" aria-hidden="true">
+  <button type="button" class="close ic i-x" id="nudge-x" aria-label="Close"></button>
+  <span class="ava" style="--sz:58px;grid-row:1/3"><img src="media/defileo-s.jpg" alt="" width="58" height="58"></span>
+  <h2 id="nudge-h">Want the next batch of repos?</h2>
+  <p>New AI tools and GitHub finds go up on X first.</p>
+  <div class="row">
+    <a class="btn sm ic i-out" id="nudge-go" href="https://x.com/defileo" target="_blank" rel="noopener">Follow @defileo</a>
+    <button type="button" class="later" id="nudge-later">Not now</button>
+  </div>
+</aside>
+
+<script>
+// ---- Settings ----------------------------------------------------------
+// Put the link to your X post here to turn on the "paste the post link" gate.
+// The reel always stays open. Leave this empty and the whole stack is open too.
+const POST_URL = "";
+
+// ---- Stages --------------------------------------------------------------
+const STAGES = [
+  ["direct", "Direct the film", "Systems and skills that take a brief and run the whole production."],
+  ["world",  "Build the world", "Engines, renderers, shaders and generators for scenes and assets."],
+  ["bridge", "Hand over the controls", "MCP servers that let an agent operate a real editor."],
+  ["motion", "Animate and cut", "Timelines, motion libraries and code-to-video engines."],
+  ["sound",  "Add sound", "Voice, music, effects and captions."],
+  ["skills", "Skill packs", "Collections and installers that teach an agent these tools."]
+];
+
+// ---- Repos ---------------------------------------------------------------
+// s stage, n owner/name, st stars, lic license, d what it does, cmd how to start, tip good to know,
+// m clip in /media (also on the reel), img still in /media, cap what the clip shows, x extra clips
+const R = [
+{s:"direct",n:"heygen-com/hyperframes",st:111000,lic:"Apache-2.0",d:"Write HTML and render it to video. Ships skills for launch films, captions and 3D type.",cmd:"npx skills add heygen-com/hyperframes",tip:"Pick Core Skills in the installer first and add the rest when a project needs them."},
+{s:"direct",n:"nexu-io/open-design",st:113000,lic:"Apache-2.0",d:"Local desktop studio where your coding agent turns a brief into prototypes, decks, images and video.",cmd:"git clone https://github.com/nexu-io/open-design.git",tip:"There is also a ready desktop app for macOS and Windows in the releases.",m:"opendesign",cap:"The desktop studio producing a video deliverable from a brief."},
+{s:"direct",n:"calesthio/OpenMontage",st:90000,lic:"AGPL-3.0",d:"Runs a full video production inside a coding agent, from research and script to assets, edit and final cut.",cmd:"git clone https://github.com/calesthio/OpenMontage.git && cd OpenMontage && make setup",tip:"It can cut from free stock footage and open archives. Set a budget before you connect paid providers.",img:"openmontage"},
+{s:"direct",n:"Vincentwei1021/video-shotcraft",st:28000,lic:"Apache-2.0",d:"Skill for cinematic product videos on Remotion, with 106 shot recipes and a production template.",cmd:"npx skills add Vincentwei1021/video-shotcraft",tip:"Open the recipe cards and name the shots you want in your brief.",m:"shotcraft",cap:"Shot recipes from the repo's cover reel.",x:["shotcraft_opening","shotcraft_rhythm","shotcraft_data","shotcraft_camera","shotcraft_interaction"]},
+{s:"direct",n:"petergpt/cpp-3d-styles",st:2300,lic:"MIT",d:"630 animation looks, each with a short film, a recipe and the C++ that rendered it, plus a code-to-video skill.",cmd:"git clone https://github.com/petergpt/cpp-3d-styles.git",tip:"The full offline library is a 1.1 GB download. Start with the repo and the online viewer.",m:"cpp3d",cap:"The style viewer browsing its library of short films."},
+{s:"direct",n:"JamesDimachkie/make-the-film",st:931,lic:"Apache-2.0",d:"A 57-line skill for short films with synced picture and sound, written entirely in code.",cmd:"npx skills add JamesDimachkie/make-the-film",tip:"The author cut it down from a 36,000-word version that lost to a one-sentence prompt.",m:"makethefilm",cap:"Styles from the showcase preview, all drawn by code."},
+{s:"direct",n:"Orkas-AI/Orkas-VideoStudio",st:686,lic:"MIT",d:"Video editor built for agents with a timeline, ffmpeg cuts, transcription and a checked MP4 export.",cmd:"npm install -g @orkas-ai/video-studio",tip:"It also runs as an MCP server, so the agent edits through tools and not raw ffmpeg calls."},
+{s:"direct",n:"systoai-design/astra-animation",st:28,lic:"MIT",d:"Skill for 3D product films with one continuous camera, expressive characters and beat-locked motion.",cmd:"git clone https://github.com/systoai-design/astra-animation ~/.agents/skills/astra-animation",tip:"Days old and small, but it comes with a complete brand film as proof.",m:"astraanim",cap:"The opening of a brand film directed with this skill.",x:["astraanim_ending","astraanim_share-flight","astraanim"]},
+{s:"direct",n:"Tes-90/Cinematic-3D-Skill",st:0,lic:"ISC",d:"Skill for cinematic 3D modeling, materials, lighting and rendering, from single props to full interiors.",cmd:"git clone https://github.com/Tes-90/Cinematic-3D-Skill.git",tip:"Brand new with no stars yet. The author recommends long persistent runs.",m:"cinematic3d",cap:"Abyss-07, a render published with the skill's release.",x:["cinematic3d_a","cinematic3d_knocker","cinematic3d_typewriter","cinematic3d_wheelchair"]},
+
+{s:"world",n:"godotengine/godot",st:122000,lic:"MIT",d:"Open-source game engine for 2D and 3D, scriptable end to end.",cmd:"Download the editor from godotengine.org",tip:"Projects are plain text files, which makes them easy for an agent to read and edit."},
+{s:"world",n:"pmndrs/react-three-fiber",st:35000,lic:"MIT",d:"Build three.js scenes as React components.",cmd:"npm install three @react-three/fiber",tip:"Pairs with postprocessing and the path tracer listed below."},
+{s:"world",n:"BabylonJS/Babylon.js",st:27000,lic:"Apache-2.0",d:"Full 3D engine for the browser with physics, materials and an inspector.",cmd:"npm install @babylonjs/core",tip:"The built-in inspector helps an agent debug a scene it cannot see."},
+{s:"world",n:"playcanvas/engine",st:18000,lic:"MIT",d:"WebGPU engine for games and Gaussian splats.",cmd:"npm install playcanvas",tip:"A good pick when the scene has to run fast on a phone."},
+{s:"world",n:"Tencent-Hunyuan/Hunyuan3D-2",st:16000,lic:"Tencent Hunyuan license",d:"Turns an image into a textured 3D model.",cmd:"git clone https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git && pip install -r requirements.txt",tip:"Needs a strong GPU. Read the license before commercial use.",m:"hunyuan",cap:"Characters generated as textured 3D models."},
+{s:"world",n:"microsoft/TRELLIS",st:15000,lic:"MIT",d:"Turns text or an image into a 3D asset you can export as a mesh or splat.",cmd:"git clone --recurse-submodules https://github.com/microsoft/TRELLIS.git",tip:"Needs a strong NVIDIA GPU. The README lists the memory requirements.",img:"trellis"},
+{s:"world",n:"VAST-AI-Research/TripoSR",st:7700,lic:"MIT",d:"Fast 3D reconstruction from a single image.",cmd:"git clone https://github.com/VAST-AI-Research/TripoSR.git",tip:"Much lighter than the two generators above, so it suits quick props.",m:"triposr",cap:"Single photos next to the meshes reconstructed from them."},
+{s:"world",n:"sparkjsdev/spark",st:4100,lic:"MIT",d:"Gaussian splat rendering inside three.js.",cmd:"npm install @sparkjsdev/spark",tip:"Lets you mix captured real places with code-built objects in one scene."},
+{s:"world",n:"patriciogonzalezvivo/lygia",st:3600,lic:"Prosperity (free for non-commercial)",d:"Library of reusable shader functions for GLSL, WGSL and more.",cmd:"npx degit https://github.com/patriciogonzalezvivo/lygia.git lygia",tip:"Commercial projects need the paid Patron license."},
+{s:"world",n:"pmndrs/postprocessing",st:3100,lic:"Zlib",d:"Bloom, depth of field and other effects for three.js.",cmd:"npm install three postprocessing",tip:"Check the ungraded frame first, then add effects."},
+{s:"world",n:"moderngl/moderngl",st:2400,lic:"MIT",d:"OpenGL from Python for offline, frame-by-frame rendering.",cmd:"pip install moderngl",tip:"Runs headless, so an agent can render frames without a window."},
+{s:"world",n:"gkjohnson/three-gpu-pathtracer",st:2200,lic:"MIT",d:"Physically based path tracing for three.js scenes, in the browser.",cmd:"npm install three-gpu-pathtracer",tip:"Use it for final stills and slow offline frames. It is too heavy for real time.",img:"pathtracer"},
+{s:"world",n:"Leonxlnx/watershed",st:299,lic:"No license file",d:"Source of a 40-second 4K film where every frame comes from Python, ModernGL and GLSL.",cmd:"git clone https://github.com/Leonxlnx/watershed.git",tip:"Read it as a worked example. Without a license you cannot reuse the code.",m:"watershed",cap:"An excerpt from Watershed, rendered frame by frame in code."},
+
+{s:"bridge",n:"ahujasid/blender-mcp",st:40000,lic:"GPL-3.0",d:"Lets an agent model, light and render in Blender through scripts.",cmd:"uvx mcp-for-blender setup",tip:"Ask the agent to save every step as a script you can run again."},
+{s:"bridge",n:"CoplayDev/unity-mcp",st:17000,lic:"MIT",d:"Lets an agent drive the Unity editor.",cmd:"Add the package in Unity's Package Manager from the repo's Git URL",tip:"The agent can create objects, write scripts and read the console.",m:"unitymcp",cap:"An agent building a scene in the Unity editor, sped up four times."},
+{s:"bridge",n:"Coding-Solo/godot-mcp",st:7200,lic:"MIT",d:"Lets an agent launch, run and debug Godot projects.",cmd:"npx @coding-solo/godot-mcp",tip:"Set GODOT_PATH if the editor is not found."},
+{s:"bridge",n:"chongdashu/unreal-mcp",st:2200,lic:"No license file",d:"Lets an agent control Unreal Engine.",cmd:"git clone https://github.com/chongdashu/unreal-mcp.git",tip:"The repo has no license file. Check its terms before you ship work built on it."},
+
+{s:"motion",n:"3b1b/manim",st:98000,lic:"MIT",d:"The original math animation engine behind 3Blue1Brown videos.",cmd:"pip install manimgl",tip:"The author's own version. The community fork below is steadier for new projects."},
+{s:"motion",n:"remotion-dev/remotion",st:80000,lic:"Remotion license",d:"Write video as React components and render an MP4.",cmd:"npx create-video@latest",tip:"Free for individuals and small teams. Larger companies need a paid license."},
+{s:"motion",n:"juliangarnier/anime",st:76000,lic:"MIT",d:"Small, fast animation library for the web.",cmd:"npm install animejs",tip:"Good for page motion that you later capture as video."},
+{s:"motion",n:"pixijs/pixijs",st:49000,lic:"MIT",d:"Fast 2D renderer on WebGL and WebGPU.",cmd:"npm install pixi.js",tip:"Handles thousands of sprites, which suits particle-heavy motion graphics."},
+{s:"motion",n:"ManimCommunity/manim",st:45000,lic:"MIT",d:"Community edition of the math animation engine, with stable releases and docs.",cmd:"pip install manim",tip:"Start here for explainers. Each scene is a Python class."},
+{s:"motion",n:"motion-canvas/motion-canvas",st:21000,lic:"MIT",d:"Write animations in TypeScript and tune them on a timeline editor.",cmd:"npm init @motion-canvas@latest",tip:"The editor shows the timeline live while the agent edits the code."},
+{s:"motion",n:"greensock/gsap-skills",st:20000,lic:"MIT",d:"Official GSAP skills that teach an agent timelines, easing and scroll motion.",cmd:"npx skills add greensock/gsap-skills",tip:"Written by the GSAP team, so the patterns match the current API."},
+{s:"motion",n:"Zulko/moviepy",st:15000,lic:"MIT",d:"Cut, composite and title video from Python scripts.",cmd:"pip install moviepy",tip:"Handy for the last step, joining rendered shots with audio."},
+{s:"motion",n:"theatre-js/theatre",st:13000,lic:"Apache-2.0",d:"Keyframe timeline for three.js scenes and page motion.",cmd:"npm install @theatre/core @theatre/studio",tip:"You can adjust keyframes by hand after the agent blocks the shot.",m:"theatre",cap:"Keyframing a 3D scene in the studio editor."},
+{s:"motion",n:"mifi/editly",st:5700,lic:"MIT",d:"Describe an edit in JSON and get a finished video.",cmd:"npm i -g editly",tip:"One JSON file per cut makes revisions easy to diff."},
+{s:"motion",n:"LottieFiles/motion-design-skill",st:4800,lic:"MIT",d:"Motion design principles for agents: timing, easing and choreography for any animation system.",cmd:"npx skills add LottieFiles/motion-design-skill",tip:"It is not tied to one library, so add it next to any engine here."},
+{s:"motion",n:"redotvideo/revideo",st:4300,lic:"MIT",d:"Motion Canvas fork made for rendering video through an API.",cmd:"npm init @revideo@latest",tip:"Built for rendering many versions of one template.",m:"revideo",cap:"The starter template animating a cube."},
+
+{s:"sound",n:"openai/whisper",st:115000,lic:"MIT",d:"Speech to text for captions and timed lyrics.",cmd:"pip install -U openai-whisper",tip:"Word timestamps let the agent lock cuts and captions to speech."},
+{s:"sound",n:"suno-ai/bark",st:39000,lic:"MIT",d:"Text to speech that can also laugh, sigh and make sound effects.",cmd:"pip install git+https://github.com/suno-ai/bark.git",tip:"Slow without a GPU. Generate short lines and join them."},
+{s:"sound",n:"fishaudio/fish-speech",st:34000,lic:"Fish Audio Community License",d:"Voiceover and voice cloning.",cmd:"git clone https://github.com/fishaudio/fish-speech.git",tip:"Only clone voices you have permission to use."},
+{s:"sound",n:"facebookresearch/audiocraft",st:24000,lic:"MIT code, weights differ",d:"Music and sound effects from text with MusicGen and AudioGen.",cmd:"pip install -U audiocraft",tip:"The model weights carry a non-commercial license."},
+{s:"sound",n:"hexgrad/kokoro",st:11000,lic:"Apache-2.0",d:"Light text to speech that runs locally.",cmd:"pip install kokoro",tip:"Small enough to run on a laptop CPU."},
+
+{s:"skills",n:"anthropics/skills",st:210000,lic:"Mixed, per skill",d:"Reference agent skills in the SKILL.md format.",cmd:"/plugin marketplace add anthropics/skills",tip:"Read two or three of these before writing a skill of your own."},
+{s:"skills",n:"sickn33/antigravity-awesome-skills",st:52000,lic:"MIT",d:"Large skill collection with 3D and animation entries.",cmd:"git clone https://github.com/sickn33/antigravity-awesome-skills.git",tip:"Install single skills. Loading the whole set slows an agent down."},
+{s:"skills",n:"vercel-labs/skills",st:44000,lic:"MIT",d:"The npx skills installer used by most skill repos on this page.",cmd:"npx skills find",tip:"It asks which agents to install for, so one command covers Codex, Claude Code and Cursor."},
+{s:"skills",n:"VoltAgent/awesome-agent-skills",st:38000,lic:"MIT",d:"Directory of skills published by teams and companies.",cmd:"git clone https://github.com/VoltAgent/awesome-agent-skills.git",tip:"Use it as a catalog to search, not something to install whole."},
+{s:"skills",n:"CloudAI-X/threejs-skills",st:5400,lic:"MIT",d:"Agent skills for three.js covering geometry, materials, lighting, shaders and animation.",cmd:"npx skills add cloudai-x/threejs-skills",tip:"Plain markdown with no scripts, which makes it the lowest-risk install here."},
+{s:"skills",n:"freshtechbro/claudedesignskills",st:1600,lic:"MIT",d:"22 agent skills covering Three.js, GSAP, React Three Fiber, Babylon and Blender.",cmd:"/plugin marketplace add freshtechbro/claudedesignskills",tip:"Includes Python generator scripts. Look through them before running."}
+];
+const REEL = ["watershed","cinematic3d","astraanim","shotcraft","makethefilm","cpp3d","hunyuan","revideo","theatre","unitymcp","triposr","opendesign"];
+const LEN  = {watershed:8,cinematic3d:5.96,astraanim:7.5,shotcraft:5.96,makethefilm:8,cpp3d:8,hunyuan:5,revideo:6,theatre:5,unitymcp:7.04,triposr:3.96,opendesign:8};
+const RECIPES = [
+  ["Product launch film", "UI, type and a voiceover, rendered from HTML or React.", ["heygen-com/hyperframes","Vincentwei1021/video-shotcraft","greensock/gsap-skills","LottieFiles/motion-design-skill","hexgrad/kokoro","openai/whisper"]],
+  ["3D world flythrough", "A lit Blender scene with a camera move and a score.", ["ahujasid/blender-mcp","Tes-90/Cinematic-3D-Skill","gkjohnson/three-gpu-pathtracer","pmndrs/postprocessing","facebookresearch/audiocraft"]],
+  ["Explainer with voiceover", "Animated diagrams with narration and captions.", ["ManimCommunity/manim","hexgrad/kokoro","openai/whisper","Zulko/moviepy"]],
+  ["Music video in code", "Shader visuals cut to a track.", ["JamesDimachkie/make-the-film","moderngl/moderngl","patriciogonzalezvivo/lygia","facebookresearch/audiocraft"]],
+  ["Playable trailer", "A small 3D world you can walk through and record.", ["godotengine/godot","Coding-Solo/godot-mcp","VAST-AI-Research/TripoSR","CloudAI-X/threejs-skills","pmndrs/react-three-fiber"]]
+];
+
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = n => n >= 1000 ? (n >= 10000 ? Math.round(n / 1000) : Math.round(n / 100) / 10) + "K" : String(n);
+const by = n => R.find(r => r.n === n);
+const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const state = { sel: [], open: false, q: "", f: "all" };
+try { state.open = localStorage.getItem("defileo-room-open") === "1"; } catch (e) {}
+$("#count").textContent = R.length;
+{ const band = $("#band"); for (let k = 0; k < 2; k++) R.forEach(r => { band.append(el("span", "", r.n.split("/")[1]), el("i", "", "\u2736")); }); }
+
+async function copy(text, btn, idle) {
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+  catch (e) { const o = $("#prompt-out"); o.value = text; o.style.display = "block"; o.focus(); o.select(); btn.textContent = "Select and copy below"; }
+  setTimeout(() => btn.textContent = idle, 2000);
+}
+
+// ---- Reel ----------------------------------------------------------------
+const v = $("#v"), track = $("#track"), head = $("#head");
+const clips = REEL.map(k => ({ k, r: R.find(r => r.m === k), len: LEN[k] }));
+const TOTAL = clips.reduce((a, c) => a + c.len, 0);
+let cur = 0, playing = !still, drag = false;
+const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+clips.forEach((c, i) => {
+  const s = el("div", "seg"); s.style.flex = c.len; s.style.backgroundImage = "url(media/" + c.k + ".jpg)";
+  s.append(el("span", "", c.r.n.split("/")[1])); track.insertBefore(s, head);
+});
+track.setAttribute("aria-valuemax", Math.round(TOTAL));
+function show(i, at) {
+  cur = (i + clips.length) % clips.length; const c = clips[cur], r = c.r;
+  v.style.backgroundImage = "url(media/" + c.k + ".jpg)"; v.poster = "media/" + c.k + ".jpg";
+  v.src = "media/" + c.k + ".mp4"; if (at) v.addEventListener("loadedmetadata", () => { v.currentTime = at; }, { once: true });
+  if (playing) v.play().catch(() => setPlay(false));
+  [...track.querySelectorAll(".seg")].forEach((s, j) => s.classList.toggle("on", j === cur));
+  const [o, n] = r.n.split("/"); const h = $("#now-n"); h.textContent = ""; h.append(el("span", "", o + " /"), n);
+  $("#now-cap").textContent = r.cap; $("#now-d").textContent = r.d; $("#now-cmd").textContent = r.cmd;
+  const f = $("#now-facts"); f.textContent = "";
+  [[fmt(r.st), " stars"], [r.lic, ""], ["Clip " + (cur + 1), " of " + clips.length]].forEach(([b, t]) => { f.append(el("span", "pill" + (f.children.length ? "" : " fill"), b + t)); });
+  $("#now-gh").href = "https://github.com/" + r.n; syncAdd();
+}
+function setPlay(on) { playing = on; $("#pp").textContent = on ? "Pause" : "Play"; $("#player").classList.toggle("paused", !on); $("#now-state").textContent = on ? "Now playing" : "Paused on"; $("#pp").classList.toggle("i-play", !on); $("#pp").classList.toggle("i-pause", on); $("#now").classList.toggle("paused-state", !on); on ? v.play().catch(() => {}) : v.pause(); }
+function seek(t) { t = Math.max(0, Math.min(TOTAL - .05, t)); let i = 0; while (t >= clips[i].len) { t -= clips[i].len; i++; } if (i !== cur) show(i, t); else v.currentTime = t; paint(t); }
+function paint(local) {
+  const t = clips.slice(0, cur).reduce((a, c) => a + c.len, 0) + Math.min(local, clips[cur].len);
+  head.style.left = (t / TOTAL * 100) + "%"; $("#tc").textContent = clock(t) + " / " + clock(TOTAL); track.setAttribute("aria-valuenow", Math.round(t));
+}
+(function loop() { if (!drag) paint(v.currentTime || 0); requestAnimationFrame(loop); })();
+v.addEventListener("ended", () => show(cur + 1));
+$("#prev").addEventListener("click", () => show(cur - 1));
+$("#next").addEventListener("click", () => show(cur + 1));
+$("#pp").addEventListener("click", () => setPlay(!playing));
+$("#big").addEventListener("click", () => setPlay(true));
+v.addEventListener("click", () => setPlay(!playing));
+const at = e => { const b = track.getBoundingClientRect(); return (e.clientX - b.left) / b.width * TOTAL; };
+track.addEventListener("pointerdown", e => { drag = true; track.setPointerCapture(e.pointerId); seek(at(e)); });
+track.addEventListener("pointermove", e => { if (drag) seek(at(e)); });
+track.addEventListener("pointerup", () => { drag = false; });
+track.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") show(cur + 1); else if (e.key === "ArrowLeft") show(cur - 1);
+  else if (e.key === " ") { e.preventDefault(); setPlay(!playing); }
+});
+$("#now-copy").addEventListener("click", e => copy(clips[cur].r.cmd, e.currentTarget, "Copy"));
+$("#now-add").addEventListener("click", () => { toggle(clips[cur].r.n); });
+function syncAdd() { const on = state.sel.includes(clips[cur].r.n), b = $("#now-add"); b.textContent = on ? "In your stack" : "Add to my stack"; b.classList.toggle("on", on); b.classList.toggle("ghost", !on); }
+
+// ---- Stack ---------------------------------------------------------------
+const seen = new IntersectionObserver(es => es.forEach(e => { const vid = e.target; if (e.isIntersecting) { if (!vid.src) vid.src = vid.dataset.src; vid.play().catch(() => {}); } else vid.pause(); }), { rootMargin: "100px" });
+function item(r) {
+  const li = el("article", "item"); li.dataset.n = r.n;
+  if (r.m || r.img) {
+    const shot = el("div", "shot"); shot.style.backgroundImage = "url(media/" + (r.m || r.img) + ".jpg)";
+    if (r.m && !still) { const vid = document.createElement("video"); vid.muted = true; vid.loop = true; vid.playsInline = true; vid.preload = "none"; vid.dataset.src = "media/" + r.m + "-s.mp4"; vid.setAttribute("aria-label", "Clip from " + r.n); shot.append(vid); seen.observe(vid); }
+    li.append(shot);
+  }
+  const h = el("h4"), a = el("a", "", r.n); a.href = "https://github.com/" + r.n; a.target = "_blank"; a.rel = "noopener"; h.append(a);
+  const meta = el("div", "meta"); meta.append(el("span", "pill fill", "\u2605 " + fmt(r.st)), el("span", "pill", r.lic));
+  const acts = el("div", "acts"), add = el("button", "btn sm ghost add ic i-plus", "Add to my stack"); add.type = "button"; add.addEventListener("click", () => toggle(r.n)); acts.append(add);
+  if (r.m) { const p = el("button", "btn sm ghost ic i-play", "Play in the reel"); p.type = "button"; p.addEventListener("click", () => { show(REEL.indexOf(r.m)); setPlay(true); $("#player").scrollIntoView({ block: "center" }); }); acts.append(p); }
+  const det = el("details"), sum = el("summary", "", "Details"), box = el("div");
+  const cmd = el("div", "cmd"), code = el("code", "", r.cmd), cb = el("button", "", "Copy"); cb.type = "button"; cb.addEventListener("click", () => copy(r.cmd, cb, "Copy")); cmd.append(code, cb);
+  const tip = el("p"); tip.append(el("b", "", "Good to know. "), r.tip);
+  box.append(cmd, tip);
+  if (r.cap) { const c = el("p"); c.append(el("b", "", "The clip. "), r.cap); box.append(c); }
+  if (r.x) det.addEventListener("toggle", () => { if (det.open && !box.querySelector(".more")) { const m = el("div", "more"); r.x.forEach(k => { const x = document.createElement("video"); x.muted = true; x.loop = true; x.playsInline = true; x.autoplay = !still; x.controls = still; x.src = "media/x-" + k + ".mp4"; x.setAttribute("aria-label", "More output from " + r.n); m.append(x); }); box.append(m); } });
+  det.append(sum, box);
+  li.append(h, meta, el("p", "d", r.d), acts, det);
+  return li;
+}
+function build() {
+  const root = $("#stages"), jump = $("#jump"); root.textContent = ""; jump.textContent = "";
+  const locked = POST_URL && !state.open;
+  STAGES.forEach(([k, title, sub], i) => {
+    const rows = R.filter(r => r.s === k && match(r)); if (!rows.length) return;
+    const sec = el("section", "stage"); sec.id = "stage-" + k;
+    const hd = el("header"); hd.append(el("span", "num", String(i + 1)), el("h3", "", title), el("p", "", sub + " " + rows.length + " repos."));
+    const feat = el("div", "feat"), plain = el("div", "plain");
+    rows.forEach(r => (r.m || r.img ? feat : plain).append(item(r)));
+    sec.append(hd); if (feat.children.length) sec.append(feat); if (plain.children.length) sec.append(plain);
+    if (locked && root.children.length > 0) { sec.classList.add("locked"); sec.inert = true; if (root.children.length > 1) sec.hidden = true; }
+    root.append(sec);
+    const a = el("a"); a.append(el("b", "", String(i + 1)), title); a.href = "#stage-" + k; jump.append(a);
+  });
+  if (!root.children.length) root.append(el("p", "empty", "No repo matches that. Clear the search or switch back to All."));
+  $("#gate").classList.toggle("on", !!locked);
+  sync();
+}
+function toggle(n) { state.sel = state.sel.includes(n) ? state.sel.filter(x => x !== n) : [...state.sel, n]; sync(); }
+function sync() {
+  document.querySelectorAll(".item").forEach(li => { const on = state.sel.includes(li.dataset.n), b = li.querySelector(".add"); b.textContent = on ? "In your stack" : "Add to my stack"; b.classList.toggle("on", on); b.classList.toggle("ghost", !on); b.setAttribute("aria-pressed", on); });
+  const pn = $("#picked-n"); if (pn.textContent !== String(state.sel.length)) { pn.textContent = state.sel.length; pn.classList.add("pop"); setTimeout(() => pn.classList.remove("pop"), 220); } syncAdd();
+}
+RECIPES.forEach(([name], i) => { const o = el("option", "", name); o.value = i; $("#recipe").append(o); });
+$("#recipe").addEventListener("change", e => { if (e.target.value !== "") pickGoal(+e.target.value); });
+$("#none").addEventListener("click", () => { state.sel = []; $("#recipe").value = ""; sync(); resetGoal(); });
+
+// ---- Goals: pick what you are making, get a starting stack ---------------
+const isCmd = c => /^(npx|npm|pip|git|uvx|\/plugin) /.test(c);
+const installs = () => R.filter(r => state.sel.includes(r.n)).map(r => "# " + r.n + "\n" + (isCmd(r.cmd) ? r.cmd : "# " + r.cmd)).join("\n\n");
+RECIPES.forEach(([name, desc, list], i) => {
+  const b = el("button", "g"), t = el("span"); b.type = "button"; t.append(el("b", "", name), el("small", "", desc));
+  b.append(t, el("i", "pill", list.length + " repos")); b.addEventListener("click", () => pickGoal(i)); $("#goal-list").append(b);
+});
+function pickGoal(i) {
+  const [name, , list] = RECIPES[i]; state.sel = [...list]; $("#recipe").value = i; sync();
+  $("#goal-list").hidden = true; $("#goal-plan").hidden = false; $("#goal-h").textContent = name;
+  $("#goal-hint").textContent = "A starting stack, in the order you will use it. Add or remove repos below.";
+  const ol = $("#goal-steps"); ol.textContent = "";
+  STAGES.forEach(([k, title]) => R.filter(r => r.s === k && list.includes(r.n)).forEach(r => {
+    const li = el("li"), a = el("a", "", r.n.split("/")[1]); a.href = "https://github.com/" + r.n; a.target = "_blank"; a.rel = "noopener";
+    li.append(el("span", "pill", title), a, el("small", "", r.d)); ol.append(li);
+  }));
+}
+function resetGoal() { $("#goal-plan").hidden = true; $("#goal-list").hidden = false; $("#goal-h").textContent = "What are you making?"; $("#goal-hint").textContent = "Pick one and get a starting stack with the prompt to run it."; }
+$("#goal-back").addEventListener("click", resetGoal);
+const need = (b, idle) => { if (state.sel.length) return false; b.textContent = "Add at least one repo"; setTimeout(() => b.textContent = idle, 1600); return true; };
+$("#goal-copy").addEventListener("click", e => copy(prompt(), e.currentTarget, "Copy the prompt"));
+$("#goal-cmds").addEventListener("click", e => copy(installs(), e.currentTarget, "Copy install commands"));
+$("#cmds").addEventListener("click", e => { const b = e.currentTarget; if (!need(b, "Copy install commands")) copy(installs(), b, "Copy install commands"); });
+
+// ---- Search and filters --------------------------------------------------
+const OPEN = /^(MIT|Apache-2\.0|ISC|Zlib)$/;
+const match = r => (state.f === "all" || (state.f === "clip" ? !!r.m : OPEN.test(r.lic))) && (!state.q || (r.n + " " + r.d + " " + r.lic + " " + r.tip).toLowerCase().includes(state.q));
+$("#q").addEventListener("input", e => { state.q = e.target.value.trim().toLowerCase(); build(); });
+document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => { state.f = c.dataset.f; document.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x === c)); build(); }));
+function prompt() {
+  const picks = R.filter(r => state.sel.includes(r.n));
+  return "Use these open-source repos as the toolkit for this project. Read each README first, tell me what you would install and why, and install nothing until I approve.\n\n" +
+    picks.map(r => "- " + r.n + ": https://github.com/" + r.n + "\n  " + r.d + " License: " + r.lic + ". Start: " + r.cmd).join("\n") +
+    "\n\nThen prove the pipeline before we design anything: render a 5-second 1920x1080 test at 24 fps, encode it as H.264 with ffmpeg, and report duration, frame count, fps and resolution from ffprobe.";
+}
+$("#copy").addEventListener("click", e => {
+  const b = e.currentTarget, idle = "Copy prompt for my agent";
+  if (!state.sel.length) { b.textContent = "Add at least one repo"; setTimeout(() => b.textContent = idle, 1600); return; }
+  copy(prompt(), b, idle);
+});
+
+// ---- Gate ----------------------------------------------------------------
+if (POST_URL) $("#gate-open").href = POST_URL;
+$("#gate-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const want = (POST_URL.match(/status\/(\d+)/) || [])[1], got = ($("#gate-link").value.match(/status\/(\d+)/) || [])[1];
+  if (want && got === want) { state.open = true; try { localStorage.setItem("defileo-room-open", "1"); } catch (e) {} build(); }
+  else $("#gate-msg").textContent = "That is not the link to the post. Open the post on X, copy its link from the share menu and paste it here.";
+});
+
+addEventListener("claude:export", e => e.detail.setRows("#stages", R.map(r => ({ Repo: r.n, Link: "https://github.com/" + r.n, Stars: fmt(r.st), License: r.lic, "What it does": r.d, Start: r.cmd, "Good to know": r.tip, "In stack": state.sel.includes(r.n) ? "yes" : "no" }))));
+
+// ---- Follow reminder -------------------------------------------------------
+// Shows once, after 20 seconds or when the visitor reaches the stack. Closing it or following keeps it away.
+{
+  const nudge = $("#nudge"); let done = false;
+  try { done = localStorage.getItem("defileo-follow") === "1"; } catch (e) {}
+  const open = () => { if (done || nudge.classList.contains("in")) return; nudge.classList.add("in"); nudge.setAttribute("aria-hidden", "false"); };
+  const close = () => { done = true; nudge.classList.remove("in"); nudge.setAttribute("aria-hidden", "true"); try { localStorage.setItem("defileo-follow", "1"); } catch (e) {} };
+  if (!done) {
+    setTimeout(open, 20000);
+    new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { setTimeout(open, 1500); o.disconnect(); } }, { threshold: .05 }).observe($("#stack"));
+  }
+  ["#nudge-x", "#nudge-later", "#nudge-go"].forEach(s => $(s).addEventListener("click", close));
+  addEventListener("keydown", e => { if (e.key === "Escape" && nudge.classList.contains("in")) close(); });
+}
+
+// ---- Background lines: a few soft ink curves that drift slowly -----------
+{
+  const c = $("#drift"), g = c.getContext("2d"); let W = 0, H = 0, t0 = performance.now();
+  const lines = Array.from({ length: 7 }, (_, i) => ({ y: .12 + i * .13, a: 26 + (i % 3) * 18, f: .0016 + (i % 4) * .0004, s: .00006 + (i % 3) * .00003, p: i * 1.7, w: i % 3 ? .9 : 1.6, o: i % 2 ? .07 : .11 }));
+  const size = () => { const d = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); draw(still ? 0 : performance.now() - t0); };
+  function draw(t) {
+    g.clearRect(0, 0, W, H); g.strokeStyle = "#111";
+    for (const L of lines) {
+      g.globalAlpha = L.o; g.lineWidth = L.w; g.beginPath();
+      for (let x = -20; x <= W + 20; x += 16) {
+        const y = L.y * H + Math.sin(x * L.f + t * L.s + L.p) * L.a + Math.sin(x * L.f * 2.3 - t * L.s * 1.4 + L.p * 2) * L.a * .35;
+        x < 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+  }
+  addEventListener("resize", size); size();
+  if (!still) { let last = 0; const loop = now => { if (now - last > 40 && !document.hidden) { draw(now - t0); last = now; } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+}
+
+// ---- Boot ----------------------------------------------------------------
+function boot(d) {
+  if (d && Array.isArray(d.sel)) state.sel = d.sel.filter(n => by(n));
+  build(); show(0); setPlay(playing);
+}
+window.claude?.hot?.snapshot?.(() => ({ sel: state.sel }));
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
